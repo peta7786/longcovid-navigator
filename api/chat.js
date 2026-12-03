@@ -6,8 +6,25 @@
 import { buildSystemPrompt } from "../lib/systemPrompt.js";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
 const MAX_TURNS = 12; // only send recent history, to limit cost and drift
 const MAX_CHARS = 2000; // per message
+const BUSY = [429, 500, 503]; // "overloaded / try again" errors worth retrying
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function callGemini(model, apiKey, body) {
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body),
+    }
+  );
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -49,23 +66,32 @@ export default async function handler(req, res) {
     },
   };
 
-  // 3. Call the API.
+  // 3. Call the API. If the main model is busy, wait and retry once,
+  //    then fall back to a lighter model.
+  const attempts = [
+    { model: MODEL, wait: 0 },
+    { model: MODEL, wait: 1500 },
+    { model: FALLBACK_MODEL, wait: 500 },
+  ];
   try {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(body),
-      }
-    );
-    const data = await r.json();
-    if (!r.ok) {
-      console.error("Gemini error", r.status, JSON.stringify(data));
-      return res.status(502).json({ error: "The AI service returned an error. Try again shortly." });
+    let last;
+    for (const { model, wait } of attempts) {
+      if (wait) await sleep(wait);
+      last = await callGemini(model, apiKey, body);
+      if (last.ok) break;
+      console.error("Gemini error", model, last.status, JSON.stringify(last.data));
+      if (!BUSY.includes(last.status)) break; // e.g. bad key: retrying won't help
+    }
+    if (!last.ok) {
+      const busy = BUSY.includes(last.status);
+      return res.status(502).json({
+        error: busy
+          ? "The AI service is busy right now. Please try again in a minute."
+          : `The AI service returned an error (${last.status}). Check the Vercel logs.`,
+      });
     }
     const reply =
-      data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() ||
+      last.data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() ||
       "Sorry, I couldn't come up with an answer. Try asking another way, or call 211 for help.";
     return res.status(200).json({ reply });
   } catch (err) {
