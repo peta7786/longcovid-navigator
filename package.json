@@ -1,0 +1,12 @@
+{
+  "name": "longcovid-navigator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pathfinder: a prototype chatbot that points people with Long COVID in Ontario to legal, employment and income supports.",
+  "scripts": {
+    "test": "node test/test.js",
+    "dev": "node test/local-server.js"
+  },
+  "engines": { "node": ">=18" }
+}

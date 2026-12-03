@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathfinder – Long COVID support navigator</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1f2a2e; --muted: #5b676b;
+    --accent: #2f6b5e; --accent-ink: #ffffff; --you: #e3efe9; --line: #dcdcd4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151b1d; --card: #1e2629; --ink: #e9eeec; --muted: #a3b0ad;
+            --accent: #7cc4ae; --accent-ink: #0e1a17; --you: #24362f; --line: #31403d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 18px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body.large { font-size: 21px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 140px; }
+  header h1 { font-size: 1.6em; margin: 0 0 4px; line-height: 1.15; }
+  header p { margin: 0; color: var(--muted); }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .note { font-size: .85em; color: var(--muted); background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 14px; }
+  #log { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+  .msg { padding: 12px 14px; border-radius: 14px; max-width: 92%; white-space: normal; overflow-wrap: anywhere; }
+  .bot { background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
+  .you { background: var(--you); align-self: flex-end; }
+  .msg ul { margin: 6px 0; padding-left: 1.2em; }
+  .msg a { color: var(--accent); font-weight: 600; }
+  .starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { font: inherit; font-size: .9em; min-height: 44px; border-radius: 22px; cursor: pointer;
+           border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 8px 14px; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  form { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
+         border-top: 1px solid var(--line); padding: 12px 16px; }
+  form .inner { max-width: 720px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  textarea { flex: 1; font: inherit; font-size: 16px; min-height: 48px; max-height: 160px; resize: none;
+             padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .typing { color: var(--muted); font-style: italic; }
+  @media (prefers-reduced-motion: no-preference) { .msg { animation: in .2s ease-out; } }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pathfinder</h1>
+    <p>Short, plain answers about work, income and legal supports for people in Ontario living with Long COVID, and the people who care for them.</p>
+  </header>
+  <div class="bar">
+    <button type="button" id="size" aria-pressed="false">Larger text</button>
+    <button type="button" id="reset">Start over</button>
+  </div>
+  <div class="note"><strong>Prototype.</strong> General information only, not legal, financial or medical advice. Please don't share your name, health card or SIN. In a crisis, call or text 9-8-8. In an emergency, call 911.</div>
+
+  <div id="log" aria-live="polite"></div>
+  <div class="starters" id="starters">
+    <button type="button">I can't work right now. What income help is there?</button>
+    <button type="button">Can my employer let me go for being sick?</button>
+    <button type="button">I'm caring for someone with Long COVID</button>
+  </div>
+</div>
+
+<form id="f">
+  <div class="inner">
+    <label for="q" class="sr" style="position:absolute;left:-9999px">Your message</label>
+    <textarea id="q" rows="1" placeholder="Type your question…" maxlength="2000"></textarea>
+    <button class="primary" id="send" type="submit">Send</button>
+  </div>
+</form>
+
+<script>
+{
+  const log = document.getElementById("log");
+  const form = document.getElementById("f");
+  const q = document.getElementById("q");
+  const send = document.getElementById("send");
+  const starters = document.getElementById("starters");
+  const GREETING = "Hi, I'm Pathfinder. I can point you to work, income and legal supports in Ontario. What's going on for you right now?";
+  let messages = [];
+
+  // Turn the bot's plain text into safe HTML: escape everything first,
+  // then allow only links, **bold** and "- " bullet lists.
+  function render(text) {
+    const esc = text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const linked = esc
+      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    const lines = linked.split("\n");
+    let html = "", inList = false;
+    for (const line of lines) {
+      const m = line.match(/^\s*[-*•]\s+(.*)/);
+      if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${m[1]}</li>`; }
+      else { if (inList) { html += "</ul>"; inList = false; } if (line.trim()) html += `<p style="margin:0 0 6px">${line}</p>`; }
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  function add(role, text, extraClass = "") {
+    const div = document.createElement("div");
+    div.className = `msg ${role === "user" ? "you" : "bot"} ${extraClass}`;
+    if (role === "user") div.textContent = text; else div.innerHTML = render(text);
+    log.appendChild(div);
+    div.scrollIntoView({ block: "end", behavior: "smooth" });
+    return div;
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text) return;
+    starters.style.display = "none";
+    add("user", text);
+    messages.push({ role: "user", content: text });
+    q.value = ""; send.disabled = true;
+    const wait = add("assistant", "Looking that up…", "typing");
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages })
+      });
+      const data = await r.json();
+      wait.remove();
+      const reply = data.reply || data.error || "Something went wrong. Please try again.";
+      add("assistant", reply);
+      if (data.reply) messages.push({ role: "assistant", content: data.reply });
+    } catch (e) {
+      wait.remove();
+      add("assistant", "I couldn't connect. Check your internet and try again, or call 2-1-1 for help.");
+    }
+    send.disabled = false; q.focus();
+  }
+
+  function reset() {
+    messages = [];
+    log.innerHTML = "";
+    add("assistant", GREETING);
+    messages.push({ role: "assistant", content: GREETING });
+    starters.style.display = "";
+  }
+
+  form.addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+  q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); } });
+  starters.addEventListener("click", e => { if (e.target.tagName === "BUTTON") ask(e.target.textContent); });
+  document.getElementById("reset").addEventListener("click", reset);
+  document.getElementById("size").addEventListener("click", e => {
+    const on = document.body.classList.toggle("large");
+    e.target.setAttribute("aria-pressed", String(on));
+  });
+  reset();
+}
+</script>
+</body>
+</html>
