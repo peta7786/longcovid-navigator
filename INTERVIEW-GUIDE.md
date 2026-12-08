@@ -4,7 +4,7 @@
 Say it plainly: *"I built it with an AI coding assistant. I made the design decisions, wrote and tested the system prompt, checked every resource against official sources, and I can walk you through every file."* Her lab uses LLMs in its own work, so this is a strength. What she's checking is whether you understand what you built.
 
 ## 30-second description
-"Pathfinder is a small prototype chatbot for people in Ontario with Long COVID. It points them to income, employment and legal supports. The page sends the conversation to a cloud function. That function adds a system prompt and a verified list of resources, then calls the Gemini API and sends the answer back. I designed it around three things: short answers because of fatigue and brain fog, only recommending verified resources, and never giving legal or medical advice."
+"Pathfinder is a small prototype chatbot for people in Ontario with Long COVID. It points them to income, employment and legal supports. The page sends the conversation to a cloud function. That function adds a system prompt and a verified list of resources, then calls Google's Gemini API and sends the answer back. I designed it around three things: short answers because of fatigue and brain fog, only recommending verified resources, and never giving legal or medical advice."
 
 ## The concepts, in plain English
 
@@ -16,6 +16,7 @@ Say it plainly: *"I built it with an AI coding assistant. I made the design deci
 | **Serverless / cloud function** | A small piece of backend code the cloud runs only when it's called. No server to manage. | Vercel runs `api/chat.js` whenever someone sends a message. |
 | **Deployment** | Putting the app online so others can use it. | GitHub holds the code; Vercel builds and hosts it. |
 | **System prompt / system instructions** | Standing instructions the model reads before every conversation. | `lib/systemPrompt.js` |
+| **Thinking level** | How much a model reasons internally before answering. More is slower but can be more careful. | Set to low, because these questions are simple and speed matters for tired users. |
 | **Temperature** | How random the model's wording is. Lower means more consistent. | Set to 0.3. |
 | **Hallucination** | The model confidently making something up. | Reduced by restricting it to a verified list and banning invented numbers and links. |
 | **Grounding / RAG** | Giving the model trusted information to answer from, instead of relying on its memory. RAG (retrieval-augmented generation) does this by searching a document collection. | A simple version: the verified resource list is put into the prompt. |
@@ -28,7 +29,24 @@ Say it plainly: *"I built it with an AI coding assistant. I made the design deci
 3. **Information, not advice.** The bot never says whether someone qualifies. It sends them to the program or a legal clinic to confirm. That's the line between navigation and legal advice.
 4. **Privacy by default.** It asks people not to share their name, health card or SIN, and nothing is stored.
 5. **Safety.** If someone mentions suicide or self-harm, it points to 9-8-8; for emergencies, 911.
-6. **Key stays on the server.** If the key were in the web page, anyone could copy it and run up costs.
+6. **Built to survive outages and stay fast.** Gemini was overloaded (error 503) when I first deployed, so I added a timeout, an automatic retry and a fallback to a lighter model. Answers were also getting cut off because the model's hidden thinking used up the length limit, so I set its thinking level to low and raised the limit. That made it faster and fixed the cut-offs.
+7. **Key stays on the server.** If the key were in the web page, anyone could copy it and run up costs.
+
+## The features, and why each one exists
+Every feature answers a specific problem. Lead with the problem, not the feature.
+
+| Feature | The problem it solves |
+|---|---|
+| **"I'm asking for: Myself / Someone I care for"** | Her project serves people with Long COVID *and* caregivers, who need different things. A caregiver needs their own leave and income options, not just the patient's. The bot changes its framing and draws on two caregiver programs. |
+| **Verified resource cards** | Trust. Each recommendation shows its official source and when it was last checked. |
+| **Unverified links aren't clickable** | The prompt *asks* the model not to invent links, but models don't always listen. So the page also *enforces* it: any link not on the verified list shows as plain text. That's two layers of protection instead of trusting the model. |
+| **My plan (copy / print)** | Brain fog makes it hard to hold information between steps. Saving resources to one list, and printing it for a family member or doctor, supports the people around them too. |
+| **Pick up where you left off** | Post-exertional malaise means people may need to stop mid-task and rest. The chat is saved on their own device only, nowhere else, for privacy. |
+| **"Say that more simply" / "What should I do first?"** | Lets someone lower the effort with one tap instead of typing a follow-up. |
+| **"Was this helpful?"** | A feedback loop for improving the prompt. It records only the rating and which resources were suggested, never what the person typed. |
+| **Atkinson Hyperlegible font, larger text** | A typeface designed by the Braille Institute for low-vision readers. Small choice, but it shows accessibility was designed in rather than added later. |
+
+**If you only have 60 seconds to demo:** pick "Someone I care for", ask "I need time off work to care for them", save a card to My plan, open My plan, and point at the "Official source" line. That shows caregivers, trust, and memory support in under a minute.
 
 ## Connecting it to her project
 - **The co-design gap is real.** Say: *"I wrote the resource list and the tone myself. In your project, people with Long COVID and caregivers would decide what the bot needs to know and how it should sound. That's exactly what I'd want to learn."*

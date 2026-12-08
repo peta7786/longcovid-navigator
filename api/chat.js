@@ -85,10 +85,13 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "No user message sent." });
   }
 
+  // Who the person is asking for changes how the bot frames its answer.
+  const audience = req.body?.audience === "caregiver" ? "caregiver" : "self";
+
   // 2. Convert to the format the Gemini API expects.
   //    Gemini calls the assistant's turns "model".
   const body = {
-    systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+    systemInstruction: { parts: [{ text: buildSystemPrompt(audience) }] },
     contents: recent.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],

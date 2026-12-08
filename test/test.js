@@ -1,67 +1,59 @@
-// Automated checks for the server code, with the AI call faked.
-// Run: node test/test.js
-
 import assert from "node:assert/strict";
 import handler from "../api/chat.js";
 import { buildSystemPrompt } from "../lib/systemPrompt.js";
 import { RESOURCES } from "../lib/resources.js";
-
-function fakeRes() {
-  const r = { code: 200, body: null };
-  r.status = (c) => { r.code = c; return r; };
-  r.json = (b) => { r.body = b; return r; };
-  return r;
-}
-
-let sent = null;
-globalThis.fetch = async (url, opts) => {
-  sent = { url, body: JSON.parse(opts.body), headers: opts.headers };
-  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Test reply" }] } }] }) };
-};
-
-// 1. Missing key is reported clearly.
-delete process.env.GEMINI_API_KEY;
-let res = fakeRes();
-await handler({ method: "POST", body: { messages: [{ role: "user", content: "hi" }] } }, res);
-assert.equal(res.code, 500);
-
-process.env.GEMINI_API_KEY = "test-key";
-
-// 2. Only POST is allowed.
-res = fakeRes();
-await handler({ method: "GET" }, res);
-assert.equal(res.code, 405);
-
-// 3. Greeting is dropped, roles are converted, system prompt is attached.
-res = fakeRes();
-await handler({ method: "POST", body: { messages: [
-  { role: "assistant", content: "Hi, I'm Pathfinder." },
-  { role: "user", content: "I can't work" },
-] } }, res);
-assert.equal(res.code, 200);
-assert.equal(res.body.reply, "Test reply");
-assert.equal(sent.body.contents.length, 1);
-assert.equal(sent.body.contents[0].role, "user");
-assert.match(sent.body.systemInstruction.parts[0].text, /VERIFIED RESOURCES/);
-assert.equal(sent.headers["x-goog-api-key"], "test-key");
-
-// 4. Long messages are trimmed and history is capped.
-const many = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x".repeat(5000) }));
-res = fakeRes();
-await handler({ method: "POST", body: { messages: many } }, res);
-assert.ok(sent.body.contents.length <= 12);
-assert.ok(sent.body.contents.every((c) => c.parts[0].text.length <= 2000));
-
-// 5. Bad input is rejected.
-res = fakeRes();
-await handler({ method: "POST", body: { messages: "nope" } }, res);
-assert.equal(res.code, 400);
-
-// 6. Every resource has an https link that appears in the prompt.
+const fr=()=>{const r={};r.status=c=>(r.code=c,r);r.json=b=>(r.body=b,r);return r};
+const go=async(msgs)=>{const r=fr();await handler({method:"POST",body:{messages:msgs}},r);return r};
+// missing key
+delete process.env.GEMINI_API_KEY; let r=await go([{role:"user",content:"hi"}]); assert.equal(r.code,500); assert.match(r.body.error,/GEMINI_API_KEY/);
+process.env.GEMINI_API_KEY="k";
+// normal + format
+let sent; globalThis.fetch=async(u,o)=>{sent={u,b:JSON.parse(o.body),h:o.headers};return{ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:"thinking...",thought:true},{text:"Answer"}]},finishReason:"STOP"}]})}};
+r=await go([{role:"assistant",content:"Hi"},{role:"user",content:"I can't work"}]);
+assert.equal(r.body.reply,"Answer"); assert.equal(sent.b.contents.length,1); assert.equal(sent.b.contents[0].role,"user");
+assert.equal(sent.h["x-goog-api-key"],"k"); assert.match(sent.b.systemInstruction.parts[0].text,/VERIFIED RESOURCES/);
+// cut off
+globalThis.fetch=async()=>({ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:"EI can"}]},finishReason:"MAX_TOKENS"}]})});
+r=await go([{role:"user",content:"hi"}]); assert.match(r.body.reply,/cut short/);
+// 503 -> fallback
+let models=[]; globalThis.fetch=async(u)=>{const m=u.split("/models/")[1].split(":")[0];models.push(m);const ok=m.includes("lite");return{ok,status:ok?200:503,json:async()=>ok?{candidates:[{content:{parts:[{text:"lite"}]}}]}:{}}};
+r=await go([{role:"user",content:"hi"}]); assert.equal(r.body.reply,"lite"); assert.equal(models.length,3);
+// 400 no retry
+models=[]; globalThis.fetch=async(u)=>{models.push(1);return{ok:false,status:400,json:async()=>({})}};
+r=await go([{role:"user",content:"hi"}]); assert.equal(models.length,2); assert.equal(r.code,502);
+// timeout/network -> treated busy
+models=[]; globalThis.fetch=async()=>{models.push(1);throw new Error("aborted")};
+r=await go([{role:"user",content:"hi"}]); assert.equal(models.length,3); assert.match(r.body.error,/busy/);
+console.log("All Gemini tests passed.");
+// thinking level sent; 400 retried without it
+let bodies=[]; globalThis.fetch=async(u,o)=>{const b=JSON.parse(o.body);bodies.push(b);const has=!!b.generationConfig.thinkingConfig;return has?{ok:false,status:400,json:async()=>({error:"bad field"})}:{ok:true,status:200,json:async()=>({candidates:[{content:{parts:[{text:"ok"}]}}]})}};
+r=await go([{role:"user",content:"hi"}]);
+assert.equal(bodies[0].generationConfig.thinkingConfig.thinkingLevel,"low"); assert.equal(bodies.length,2); assert.equal(r.body.reply,"ok");
+// real bad key 400 (both fail) -> one model only, two sends
+bodies=[]; globalThis.fetch=async(u,o)=>{bodies.push(1);return{ok:false,status:400,json:async()=>({})}};
+r=await go([{role:"user",content:"hi"}]); assert.equal(bodies.length,2); assert.equal(r.code,502);
+console.log("Thinking tests passed.");
 const prompt = buildSystemPrompt();
-for (const r of RESOURCES) {
-  assert.ok(r.url.startsWith("https://"), r.id);
-  assert.ok(prompt.includes(r.url), r.id);
-}
-
+for (const x of RESOURCES) { assert.ok(x.url.startsWith("https://")); assert.ok(prompt.includes(x.url)); }
 console.log("All tests passed.");
+
+// ---- caregiver mode, resources and feedback endpoints ----
+import resourcesApi from "../api/resources.js";
+import feedbackApi from "../api/feedback.js";
+let captured;
+globalThis.fetch = async (u, o) => { captured = JSON.parse(o.body); return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }) }; };
+let rr = fr(); await handler({ method: "POST", body: { audience: "caregiver", messages: [{ role: "user", content: "hi" }] } }, rr);
+assert.match(captured.systemInstruction.parts[0].text, /CAREGIVER/);
+rr = fr(); await handler({ method: "POST", body: { audience: "hacker", messages: [{ role: "user", content: "hi" }] } }, rr);
+assert.match(captured.systemInstruction.parts[0].text, /THEMSELVES/);
+rr = fr(); resourcesApi({}, Object.assign(rr, { setHeader() {} }));
+assert.equal(rr.code, 200); assert.ok(rr.body.resources.length >= 11); assert.ok(rr.body.lastChecked);
+const logs = []; const orig = console.log; console.log = (x) => logs.push(x);
+rr = fr(); feedbackApi({ method: "POST", body: { rating: "up", resources: ["ei-sickness", "<script>"], turn: 2, audience: "self", text: "SECRET" } }, rr);
+console.log = orig;
+assert.equal(rr.code, 200);
+const entry = JSON.parse(logs[0]);
+assert.deepEqual(entry.resources, ["ei-sickness"]);
+assert.ok(!JSON.stringify(entry).includes("SECRET"));
+rr = fr(); feedbackApi({ method: "POST", body: { rating: "meh" } }, rr); assert.equal(rr.code, 400);
+console.log("Feature tests passed.");

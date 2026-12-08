@@ -4,156 +4,439 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pathfinder – Long COVID support navigator</title>
+<meta name="description" content="Short, plain answers about work, income and legal supports for people in Ontario living with Long COVID, and the people who care for them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
+  /* Atkinson Hyperlegible was designed by the Braille Institute for low-vision
+     readers: very distinct letter shapes, easier on tired eyes. */
   :root {
-    --bg: #f6f5f1; --card: #ffffff; --ink: #1f2a2e; --muted: #5b676b;
-    --accent: #2f6b5e; --accent-ink: #ffffff; --you: #e3efe9; --line: #dcdcd4;
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1c2426; --muted: #566468; --line: #dedbd2;
+    --accent: #1d5c52; --accent-ink: #ffffff; --soft: #e3eeea; --you: #dcebe5; --warn: #8a4b10;
+    --shadow: 0 1px 2px rgba(20,30,30,.06), 0 4px 14px rgba(20,30,30,.05);
+    --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #151b1d; --card: #1e2629; --ink: #e9eeec; --muted: #a3b0ad;
-            --accent: #7cc4ae; --accent-ink: #0e1a17; --you: #24362f; --line: #31403d; }
+    :root { --bg: #121819; --card: #1b2325; --ink: #e8eeec; --muted: #9fb0ac; --line: #2c3a3b;
+            --accent: #86cbb7; --accent-ink: #0d1a17; --soft: #1e3430; --you: #213a33; --warn: #f0b27a;
+            --shadow: none; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 18px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; min-width: 0; }
+  html { scroll-padding-bottom: 120px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--font); }
   body.large { font-size: 21px; }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 140px; }
-  header h1 { font-size: 1.6em; margin: 0 0 4px; line-height: 1.15; }
-  header p { margin: 0; color: var(--muted); }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
-  .note { font-size: .85em; color: var(--muted); background: var(--card);
-          border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 14px; }
-  #log { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
-  .msg { padding: 12px 14px; border-radius: 14px; max-width: 92%; white-space: normal; overflow-wrap: anywhere; }
-  .bot { background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
-  .you { background: var(--you); align-self: flex-end; }
-  .msg ul { margin: 6px 0; padding-left: 1.2em; }
-  .msg a { color: var(--accent); font-weight: 600; }
-  .starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  button { font: inherit; font-size: .9em; min-height: 44px; border-radius: 22px; cursor: pointer;
-           border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 8px 14px; }
-  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  button.primary { background: var(--accent); color: var(--accent-ink); }
-  button:disabled { opacity: .5; cursor: default; }
-  form { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
-         border-top: 1px solid var(--line); padding: 12px 16px; }
-  form .inner { max-width: 720px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
-  textarea { flex: 1; font: inherit; font-size: 16px; min-height: 48px; max-height: 160px; resize: none;
-             padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
-  .typing { color: var(--muted); font-style: italic; }
-  @media (prefers-reduced-motion: no-preference) { .msg { animation: in .2s ease-out; } }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* Header */
+  .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+         backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .in { max-width: 760px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; flex: 1; }
+  .brand svg { flex: none; }
+  .brand b { display: block; font-size: 1.1em; line-height: 1.1; }
+  .brand small { color: var(--muted); font-size: .78em; }
+  .pill { border: 1px solid var(--line); background: var(--card); border-radius: 999px; min-height: 44px;
+          padding: 6px 14px; font-size: .85em; display: inline-flex; align-items: center; gap: 6px; }
+  .pill[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .count { background: var(--accent); color: var(--accent-ink); border-radius: 999px; font-size: .8em;
+           min-width: 1.5em; padding: 0 .45em; text-align: center; font-weight: 700; }
+  .count:empty { display: none; }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 150px; }
+  .intro h1 { font-size: clamp(1.5em, 4vw, 1.9em); line-height: 1.15; margin: 6px 0 8px; text-wrap: balance; }
+  .intro p { margin: 0 0 14px; color: var(--muted); }
+
+  /* Who is asking */
+  .who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .who span { color: var(--muted); font-size: .9em; margin-right: 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--card); }
+  .seg button { border: 0; background: transparent; border-radius: 999px; min-height: 40px; padding: 6px 14px; font-size: .9em; }
+  .seg button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+  .banner { margin-top: 16px; background: var(--soft); border-radius: 12px; padding: 10px 14px; font-size: .9em;
+            display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .banner[hidden] { display: none; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-weight: 700; min-height: 32px; }
+
+  /* Conversation */
+  #log { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
+  .msg { max-width: 92%; overflow-wrap: anywhere; }
+  .you { align-self: flex-end; background: var(--you); padding: 10px 14px; border-radius: 16px 16px 4px 16px; }
+  .bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+         padding: 12px 16px; border-radius: 16px 16px 16px 4px; width: 92%; }
+  .label { font-size: .75em; font-weight: 700; color: var(--accent); letter-spacing: .02em; margin-bottom: 2px; }
+  .body p { margin: 0 0 8px; } .body p:last-child { margin-bottom: 0; }
+  .body ul { margin: 4px 0 8px; padding-left: 1.2em; } .body li { margin: 2px 0; }
+  .body a { color: var(--accent); font-weight: 700; }
+  .unverified { border-bottom: 1px dashed var(--warn); cursor: help; }
+
+  /* Resource cards */
+  .cards { display: grid; gap: 10px; margin-top: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+  .card-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .75em; margin-bottom: 4px; }
+  .tag { text-transform: capitalize; background: var(--soft); color: var(--accent); border-radius: 6px; padding: 1px 8px; font-weight: 700; }
+  .ok { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+  .card a { color: var(--ink); font-weight: 700; text-decoration: none; }
+  .card a:hover { text-decoration: underline; }
+  .card p { margin: 2px 0 8px; font-size: .88em; color: var(--muted); }
+  .save { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px;
+          min-height: 40px; padding: 4px 14px; font-size: .85em; font-weight: 700; }
+  .save[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: .8em; color: var(--muted); }
+  .actions button { border: 1px solid var(--line); background: transparent; border-radius: 999px; min-height: 36px; padding: 2px 12px; }
+  .actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chips button { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px;
+                  min-height: 44px; padding: 6px 14px; font-size: .9em; text-align: left; }
+  .chips button:hover { background: var(--soft); }
+
+  .typing { display: inline-flex; gap: 5px; padding: 6px 0; }
+  .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: .4; }
+  @media (prefers-reduced-motion: no-preference) {
+    .typing i { animation: blink 1.2s infinite; } .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+    .msg { animation: in .2s ease-out; }
+  }
+  @keyframes blink { 50% { opacity: 1; } }
   @keyframes in { from { opacity: 0; transform: translateY(4px); } }
+
+  .fine { margin-top: 26px; font-size: .8em; color: var(--muted); }
+
+  /* Composer */
+  form { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+  form .in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  textarea { flex: 1; font: inherit; font-size: 17px; min-height: 50px; max-height: 160px; resize: none; padding: 12px 14px;
+             border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  .send { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 14px; min-height: 50px; padding: 0 20px; font-weight: 700; }
+  .send:disabled { opacity: .5; cursor: default; }
+
+  /* Dialogs */
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); padding: 0;
+           width: min(560px, calc(100vw - 24px)); max-height: 85vh; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(10,15,15,.45); }
+  .dh { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dh h2 { margin: 0; font-size: 1.15em; }
+  .db { padding: 14px 18px; overflow: auto; }
+  .db p { margin: 0 0 10px; }
+  .df { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--line); }
+  .plan-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .plan-item:last-child { border-bottom: 0; }
+  .plan-item a { color: var(--accent); font-weight: 700; }
+  .plan-item p { margin: 2px 0 0; font-size: .88em; color: var(--muted); }
+  .x { border: 0; background: none; font-size: 1.4em; line-height: 1; min-width: 44px; min-height: 44px; }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; min-height: 44px; padding: 6px 18px; font-weight: 700; }
+
+  #print-area { display: none; }
+  @media print {
+    body > *:not(#print-area) { display: none !important; }
+    #print-area { display: block; color: #000; font: 13pt/1.5 var(--font); }
+    #print-area a { color: #000; }
+  }
+  @media (max-width: 520px) { .brand small { display: none; } .bot { width: 100%; max-width: 100%; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Pathfinder</h1>
-    <p>Short, plain answers about work, income and legal supports for people in Ontario living with Long COVID, and the people who care for them.</p>
-  </header>
-  <div class="bar">
-    <button type="button" id="size" aria-pressed="false">Larger text</button>
-    <button type="button" id="reset">Start over</button>
+<header class="top">
+  <div class="in">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <circle cx="17" cy="17" r="16" fill="var(--accent)"/>
+        <path d="M9 24 C13 21, 12 14, 17 13 S 22 9, 25 9" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/>
+        <circle cx="25" cy="9" r="2.6" fill="var(--accent-ink)"/>
+      </svg>
+      <div><b>Pathfinder</b><small>Long COVID support navigator · Ontario</small></div>
+    </div>
+    <button class="pill" id="size" type="button" aria-pressed="false" title="Larger text">Aa <span class="sr">Larger text</span></button>
+    <button class="pill" id="planBtn" type="button">My plan <span class="count" id="count"></span></button>
   </div>
-  <div class="note"><strong>Prototype.</strong> General information only, not legal, financial or medical advice. Please don't share your name, health card or SIN. In a crisis, call or text 9-8-8. In an emergency, call 911.</div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Find work, income and legal supports, one step at a time.</h1>
+    <p>Short, plain answers for people in Ontario living with Long COVID, and the people who care for them.</p>
+    <div class="who">
+      <span id="whoLabel">I'm asking for</span>
+      <div class="seg" role="radiogroup" aria-labelledby="whoLabel">
+        <button type="button" role="radio" data-aud="self" aria-checked="true">Myself</button>
+        <button type="button" role="radio" data-aud="caregiver" aria-checked="false">Someone I care for</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="banner" id="resume" hidden>
+    <span>Welcome back. Your conversation is saved on this device only, so you can rest and pick up later.</span>
+    <button type="button" class="link" id="fresh">Start fresh</button>
+  </div>
 
   <div id="log" aria-live="polite"></div>
-  <div class="starters" id="starters">
-    <button type="button">I can't work right now. What income help is there?</button>
-    <button type="button">Can my employer let me go for being sick?</button>
-    <button type="button">I'm caring for someone with Long COVID</button>
-  </div>
-</div>
+  <div class="chips" id="chips"></div>
+
+  <p class="fine">Prototype for research and demonstration. General information only, not legal, financial or medical advice. Please don't share your name, health card or SIN. In a crisis, call or text <strong>9-8-8</strong>. In an emergency, call <strong>911</strong>.
+    <button type="button" class="link" id="aboutBtn">About this prototype</button> · <button type="button" class="link" id="reset">Start over</button></p>
+</main>
 
 <form id="f">
-  <div class="inner">
-    <label for="q" class="sr" style="position:absolute;left:-9999px">Your message</label>
+  <div class="in">
+    <label for="q" class="sr">Your message</label>
     <textarea id="q" rows="1" placeholder="Type your question…" maxlength="2000"></textarea>
-    <button class="primary" id="send" type="submit">Send</button>
+    <button class="send" id="send" type="submit">Send</button>
   </div>
 </form>
 
+<dialog id="plan" aria-labelledby="planTitle">
+  <div class="dh"><h2 id="planTitle">My plan</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="db" id="planBody"></div>
+  <div class="df" id="planActions">
+    <button class="primary" type="button" id="copyPlan">Copy list</button>
+    <button class="pill" type="button" id="printPlan">Print</button>
+    <button class="pill" type="button" id="clearPlan">Clear</button>
+    <span id="copyMsg" role="status" style="align-self:center;font-size:.85em;color:var(--muted)"></span>
+  </div>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div class="dh"><h2 id="aboutTitle">About this prototype</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="db">
+    <p><strong>What it does.</strong> Pathfinder points people with Long COVID in Ontario, and their caregivers, to income, employment and legal supports.</p>
+    <p><strong>How it stays reliable.</strong> It can only recommend programs from a short list checked against official government and legal-aid pages (last checked <span id="checked">December 2026</span>). Any link that isn't on that list is shown as plain text, never as a clickable link.</p>
+    <p><strong>Designed for low energy.</strong> Answers are short, with one next step. You can ask for a simpler version, save resources to a plan, and pick up later on the same device.</p>
+    <p><strong>Privacy.</strong> Your conversation is stored only in this browser. "Helpful" ratings record which resources were suggested, never what you typed.</p>
+    <p><strong>Limits.</strong> Not reviewed by lawyers or by people with lived experience yet, and not a substitute for advice. In a real project, co-design with patients and caregivers would shape the content and tone.</p>
+    <p style="color:var(--muted);font-size:.9em">Built by Amaan Yousuf with AI coding assistance, as a learning prototype.</p>
+  </div>
+</dialog>
+
+<div id="print-area"></div>
+
 <script>
 {
-  const log = document.getElementById("log");
-  const form = document.getElementById("f");
-  const q = document.getElementById("q");
-  const send = document.getElementById("send");
-  const starters = document.getElementById("starters");
-  const GREETING = "Hi, I'm Pathfinder. I can point you to work, income and legal supports in Ontario. What's going on for you right now?";
-  let messages = [];
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), chips = $("chips"), q = $("q"), send = $("send");
+  const KEY = "pathfinder.v1";
 
-  // Turn the bot's plain text into safe HTML: escape everything first,
-  // then allow only links, **bold** and "- " bullet lists.
+  const GREETING = {
+    self: "Hi, I'm Pathfinder. I can point you to work, income and legal supports in Ontario. What's going on for you right now?",
+    caregiver: "Hi, I'm Pathfinder. Caring for someone with Long COVID is a lot. I can point you to supports for them and for you. What's happening right now?"
+  };
+  const STARTERS = {
+    self: ["I can't work right now. What income help is there?", "I need time off work to recover", "Can my employer let me go for being sick?"],
+    caregiver: ["I need time off work to care for them", "They can't work. What income help is there?", "Can I get paid while caring for them?"]
+  };
+  const FOLLOWUPS = ["Say that more simply", "What should I do first?", "What will I need to apply?"];
+
+  let RES = [], lastChecked = "";
+  let state = { audience: "self", messages: [], plan: [], feedback: {} };
+  let busy = false;
+
+  // ---------- storage (this device only) ----------
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+
+  // ---------- verified links ----------
+  const norm = (u) => u.replace(/[).,;:!?]+$/, "").replace(/\/+$/, "").toLowerCase();
+  const findRes = (url) => { const n = norm(url); return RES.find(r => n === norm(r.url) || n.startsWith(norm(r.url) + "/")); };
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Turn the bot's text into safe HTML. Only verified links become clickable.
   function render(text) {
-    const esc = text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const linked = esc
-      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-      .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    const found = [];
+    const link = (label, url) => {
+      const r = findRes(url);
+      if (!r) return `<span class="unverified" title="Not on Pathfinder's verified list, so it isn't a link.">${label}</span>`;
+      if (!found.includes(r.id)) found.push(r.id);
+      return `<a href="${esc(r.url)}" target="_blank" rel="noopener">${label}</a>`;
+    };
+    let t = esc(text)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, l, u) => link(l, u))
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, pre, u) => pre + link(u.replace(/[).,;:!?]+$/, ""), u))
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    const lines = linked.split("\n");
-    let html = "", inList = false;
-    for (const line of lines) {
-      const m = line.match(/^\s*[-*•]\s+(.*)/);
-      if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${m[1]}</li>`; }
-      else { if (inList) { html += "</ul>"; inList = false; } if (line.trim()) html += `<p style="margin:0 0 6px">${line}</p>`; }
+    let html = "", list = false;
+    for (const line of t.split("\n")) {
+      const m = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+      if (m) { if (!list) { html += "<ul>"; list = true; } html += `<li>${m[1]}</li>`; }
+      else { if (list) { html += "</ul>"; list = false; } if (line.trim()) html += `<p>${line}</p>`; }
     }
-    if (inList) html += "</ul>";
-    return html;
+    if (list) html += "</ul>";
+    return { html, found };
   }
 
-  function add(role, text, extraClass = "") {
-    const div = document.createElement("div");
-    div.className = `msg ${role === "user" ? "you" : "bot"} ${extraClass}`;
-    if (role === "user") div.textContent = text; else div.innerHTML = render(text);
-    log.appendChild(div);
-    div.scrollIntoView({ block: "end", behavior: "smooth" });
-    return div;
+  function card(id) {
+    const r = RES.find(x => x.id === id); if (!r) return "";
+    const saved = state.plan.includes(id);
+    return `<div class="card">
+      <div class="card-top"><span class="tag">${esc(r.area)}</span>
+        <span class="ok"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>Official source, checked ${esc(lastChecked)}</span></div>
+      <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)} ↗</a>
+      <p>${esc(r.summary)}</p>
+      <button type="button" class="save" data-save="${esc(id)}" aria-pressed="${saved}">${saved ? "Saved to my plan" : "Save to my plan"}</button>
+    </div>`;
   }
 
+  // ---------- drawing ----------
+  function draw() {
+    log.innerHTML = "";
+    state.messages.forEach((m, i) => {
+      const el = document.createElement("div");
+      if (m.role === "user") { el.className = "msg you"; el.textContent = m.content; }
+      else {
+        const { html, found } = render(m.content);
+        el.className = "msg bot";
+        const fb = state.feedback[i];
+        el.innerHTML = `<div class="label">Pathfinder</div><div class="body">${html}</div>` +
+          (found.length ? `<div class="cards">${found.map(card).join("")}</div>` : "") +
+          (i > 0 ? `<div class="actions"><span>Was this helpful?</span>
+             <button type="button" data-fb="up" data-i="${i}" aria-pressed="${fb === "up"}">Yes</button>
+             <button type="button" data-fb="down" data-i="${i}" aria-pressed="${fb === "down"}">No</button>
+             ${fb ? "<span>Thanks, noted.</span>" : ""}</div>` : "");
+        el.dataset.found = found.join(",");
+      }
+      log.appendChild(el);
+    });
+    drawChips();
+    $("count").textContent = state.plan.length || "";
+  }
+
+  function drawChips() {
+    const last = state.messages[state.messages.length - 1];
+    const onlyGreeting = state.messages.length <= 1;
+    const items = busy ? [] : onlyGreeting ? STARTERS[state.audience] : last && last.role === "assistant" ? FOLLOWUPS : [];
+    chips.innerHTML = items.map(t => `<button type="button">${esc(t)}</button>`).join("");
+  }
+
+  function setAudience(a) {
+    state.audience = a;
+    document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.aud === a)));
+    if (state.messages.length <= 1) state.messages = [{ role: "assistant", content: GREETING[a] }];
+    save(); draw();
+  }
+
+  // ---------- talking to the server ----------
   async function ask(text) {
     text = text.trim();
-    if (!text) return;
-    starters.style.display = "none";
-    add("user", text);
-    messages.push({ role: "user", content: text });
-    q.value = ""; send.disabled = true;
-    const wait = add("assistant", "Looking that up…", "typing");
+    if (!text || busy) return;
+    busy = true; send.disabled = true; q.value = ""; grow();
+    state.messages.push({ role: "user", content: text });
+    save(); draw();
+    const wait = document.createElement("div");
+    wait.className = "msg bot";
+    wait.innerHTML = `<div class="label">Pathfinder</div><span class="typing" aria-label="Looking that up"><i></i><i></i><i></i></span>`;
+    log.appendChild(wait);
+    wait.scrollIntoView({ block: "end", behavior: "smooth" });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 40000);
+    let reply;
     try {
       const r = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages })
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: state.messages, audience: state.audience }), signal: controller.signal
       });
-      const data = await r.json();
-      wait.remove();
-      const reply = data.reply || data.error || "Something went wrong. Please try again.";
-      add("assistant", reply);
-      if (data.reply) messages.push({ role: "assistant", content: data.reply });
+      const data = await r.json().catch(() => ({}));
+      reply = data.reply || data.error || "Something went wrong. Please try again.";
+      if (data.reply) state.messages.push({ role: "assistant", content: data.reply });
     } catch (e) {
-      wait.remove();
-      add("assistant", "I couldn't connect. Check your internet and try again, or call 2-1-1 for help.");
+      reply = e.name === "AbortError" ? "That took too long, sorry. Please try again in a minute, or call 2-1-1 for help."
+                                      : "I couldn't connect. Check your internet and try again, or call 2-1-1 for help.";
     }
-    send.disabled = false; q.focus();
+    clearTimeout(timer);
+    busy = false; send.disabled = false;
+    save(); draw();
+    if (state.messages[state.messages.length - 1].role === "user") {
+      // Show the error without saving it, so the person can simply resend.
+      const err = document.createElement("div"); err.className = "msg bot";
+      err.innerHTML = `<div class="label">Pathfinder</div><div class="body"><p>${esc(reply)}</p></div>`;
+      log.appendChild(err);
+      state.messages.pop(); q.value = text; save();
+    }
+    log.lastElementChild.scrollIntoView({ block: "start", behavior: "smooth" });
+    q.focus();
   }
 
-  function reset() {
-    messages = [];
-    log.innerHTML = "";
-    add("assistant", GREETING);
-    messages.push({ role: "assistant", content: GREETING });
-    starters.style.display = "";
+  function feedback(i, rating) {
+    if (state.feedback[i]) return;
+    state.feedback[i] = rating; save(); draw();
+    const el = log.children[i];
+    fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating, turn: i, audience: state.audience, resources: (el?.dataset.found || "").split(",").filter(Boolean) })
+    }).catch(() => {});
   }
 
-  form.addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+  // ---------- my plan ----------
+  function toggleSave(id) {
+    state.plan = state.plan.includes(id) ? state.plan.filter(x => x !== id) : [...state.plan, id];
+    save(); draw(); drawPlan();
+  }
+  function planItems() { return state.plan.map(id => RES.find(r => r.id === id)).filter(Boolean); }
+  function drawPlan() {
+    const items = planItems();
+    $("planBody").innerHTML = items.length
+      ? `<p style="color:var(--muted);font-size:.9em">Saved on this device only. Copy or print it to share with family or your care team.</p>` +
+        items.map(r => `<div class="plan-item"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)} ↗</a><p>${esc(r.summary)}</p></div>`).join("")
+      : `<p>Nothing saved yet.</p><p style="color:var(--muted)">Tap <strong>Save to my plan</strong> on any resource Pathfinder suggests. It keeps everything in one place, which helps on brain-fog days.</p>`;
+    $("planActions").style.display = items.length ? "" : "none";
+    $("copyMsg").textContent = "";
+  }
+  function planText() {
+    const d = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+    return `My Pathfinder plan (${d})\n\n` + planItems().map(r => `• ${r.name}\n  ${r.summary}\n  ${r.url}`).join("\n\n") +
+      `\n\nGeneral information only, not legal, financial or medical advice. Check each program's official page.`;
+  }
+
+  // ---------- events ----------
+  function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
+  q.addEventListener("input", grow);
   q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); } });
-  starters.addEventListener("click", e => { if (e.target.tagName === "BUTTON") ask(e.target.textContent); });
-  document.getElementById("reset").addEventListener("click", reset);
-  document.getElementById("size").addEventListener("click", e => {
-    const on = document.body.classList.toggle("large");
-    e.target.setAttribute("aria-pressed", String(on));
+  $("f").addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+  chips.addEventListener("click", e => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
+  document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setAudience(b.dataset.aud); });
+  log.addEventListener("click", e => {
+    const s = e.target.closest("[data-save]"); if (s) return toggleSave(s.dataset.save);
+    const f = e.target.closest("[data-fb]"); if (f) return feedback(+f.dataset.i, f.dataset.fb);
   });
-  reset();
+  $("size").addEventListener("click", e => {
+    const on = document.body.classList.toggle("large");
+    e.currentTarget.setAttribute("aria-pressed", String(on));
+    try { localStorage.setItem(KEY + ".large", on ? "1" : ""); } catch {}
+  });
+  $("planBtn").addEventListener("click", () => { drawPlan(); $("plan").showModal(); });
+  $("aboutBtn").addEventListener("click", () => $("about").showModal());
+  document.querySelectorAll("dialog").forEach(d => {
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+  });
+  $("copyPlan").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(planText()); $("copyMsg").textContent = "Copied."; }
+    catch { $("copyMsg").textContent = "Couldn't copy. Try Print instead."; }
+  });
+  $("printPlan").addEventListener("click", () => {
+    $("print-area").innerHTML = `<h1>My Pathfinder plan</h1>` + planItems().map(r =>
+      `<h3>${esc(r.name)}</h3><p>${esc(r.summary)}<br>${esc(r.url)}</p>`).join("") +
+      `<p><em>General information only, not legal, financial or medical advice. Check each program's official page.</em></p>`;
+    window.print();
+  });
+  $("clearPlan").addEventListener("click", () => { state.plan = []; save(); draw(); drawPlan(); });
+  const restart = () => { state.messages = [{ role: "assistant", content: GREETING[state.audience] }]; state.feedback = {}; $("resume").hidden = true; save(); draw(); q.focus(); };
+  $("reset").addEventListener("click", restart);
+  $("fresh").addEventListener("click", restart);
+
+  // ---------- start ----------
+  (async () => {
+    try { if (localStorage.getItem(KEY + ".large")) { document.body.classList.add("large"); $("size").setAttribute("aria-pressed", "true"); } } catch {}
+    try {
+      const r = await fetch("/api/resources"); const d = await r.json();
+      RES = d.resources || []; lastChecked = d.lastChecked || ""; $("checked").textContent = lastChecked;
+    } catch {}
+    const saved = load();
+    if (saved && Array.isArray(saved.messages) && saved.messages.length) {
+      state = { audience: "self", plan: [], feedback: {}, ...saved };
+      if (state.messages.length > 1) $("resume").hidden = false;
+    } else state.messages = [{ role: "assistant", content: GREETING.self }];
+    setAudience(state.audience === "caregiver" ? "caregiver" : "self");
+  })();
 }
 </script>
 </body>

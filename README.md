@@ -15,12 +15,23 @@ Browser (index.html)  →  /api/chat (cloud function)  →  Gemini API
 
 | File | What it does |
 |---|---|
-| `index.html` | The chat screen people see. Sends the conversation to `/api/chat` and shows the reply. |
-| `api/chat.js` | Runs in the cloud. Checks the input, adds the system prompt, calls the Gemini API with the secret key, returns the answer. |
+| `index.html` | The chat screen people see. Sends the conversation to `/api/chat`, shows the reply with resource cards, and only makes verified links clickable. |
+| `api/chat.js` | Runs in the cloud. Checks the input, adds the system prompt, calls the AI model with the secret key, retries with a lighter model if the main one is busy, returns the answer. |
 | `lib/systemPrompt.js` | The bot's standing instructions: who it's talking to, what it may and may not say. |
+| `api/resources.js` | Sends the verified list to the page, so the page and the bot use one list. |
+| `api/feedback.js` | Records "Was this helpful?" ratings in Vercel's Logs. Never receives what the person typed. |
 | `lib/resources.js` | The verified list of programs and links. The bot may only recommend these. |
 | `test/test.js` | Automated checks for the cloud function (no API key needed). |
 | `test/local-server.js` | Runs the app on your own computer. |
+
+## Features
+- **Asking for myself / someone I care for.** Caregiver mode changes the bot's framing and adds caregiver supports (family caregiver leave, EI caregiving benefits).
+- **Verified resource cards.** Every program the bot mentions appears as a card with its official link and the date it was checked. Links not on the verified list are never clickable.
+- **My plan.** Save resources to one list, then copy or print it for family or a care team.
+- **Pick up later.** The conversation is saved in the browser on this device only, so people can rest and come back.
+- **Low-energy follow-ups.** One tap for "Say that more simply", "What should I do first?" or "What will I need to apply?".
+- **Was this helpful?** Anonymous ratings, to see which answers need work.
+- **Readable by design.** Atkinson Hyperlegible font, larger-text toggle, light and dark mode, keyboard and screen-reader friendly.
 
 ## Put it online (about 20 minutes, free)
 
@@ -42,7 +53,7 @@ Browser (index.html)  →  /api/chat (cloud function)  →  Gemini API
 4. Click **Deploy**. After about a minute you get a link like `longcovid-navigator.vercel.app`.
 5. Open it and try a question.
 
-If you get "The AI service returned an error", the model name may have changed. In Vercel, open **Settings → Environment Variables**, add `GEMINI_MODEL` with a current Flash model name from aistudio.google.com, then redeploy.
+If you get "The AI service returned an error", check **Logs** in Vercel. If the model name has changed, add `GEMINI_MODEL` in **Settings → Environment Variables** with a current Flash model from aistudio.google.com, then redeploy. `GEMINI_THINKING` (default `low`) controls how long the model thinks before answering.
 
 ## Run it on your own computer (optional)
 
